@@ -37,8 +37,6 @@
     .error { border-left-color: #842d2d; background: #FFF1EF; color: #542020; }
     .notice { border-left: .25rem solid #C77D5B; background: #FBF3ED; padding: .75rem .9rem; }
     .list-section { margin-top: 1rem; }
-    .record-list li { margin-bottom: .65rem; }
-    .summary-preview { max-height: 24rem; overflow: auto; padding: .8rem; border: 1px solid #D8D2C7; border-radius: .4rem; background: #F7F2E9; white-space: pre-wrap; overflow-wrap: anywhere; font-size: .88rem; }
     ul { margin: .25rem 0; padding-left: 1.25rem; }
     li + li { margin-top: .3rem; }
     button, textarea, input { font: inherit; }
@@ -95,7 +93,6 @@
         <h2 id="maternal-heading">Maternal health and vital signs</h2>
         <p class="muted">These are recorded measurements from the connected health record. They are not diagnoses or risk assessments.</p>
         <p id="observation-status" class="status" role="status" hidden></p>
-        <p id="observation-empty" class="status" role="status" hidden>No matching maternal measurements were returned by the connected health record. This does not mean you have no symptoms or health concerns.</p>
         <dl class="vital-grid">
           <div class="vital-card"><dt>Blood pressure</dt><dd class="vital-value" id="vital-blood-pressure">Not recorded</dd></div>
           <div class="vital-card"><dt>Heart rate</dt><dd class="vital-value" id="vital-heart-rate">Not recorded</dd></div>
@@ -111,49 +108,29 @@
         <ul id="pregnancy-list"></ul>
       </section>
 
-      <section id="encounter-section" aria-labelledby="encounter-heading">
-        <h2 id="encounter-heading">Care timeline</h2>
-        <p class="muted">Visits are shown as recorded in the connected health record. A visit does not imply pregnancy or delivery unless the record says so.</p>
-        <ul id="encounters" class="record-list"></ul>
-      </section>
-
       <section aria-labelledby="summary-heading">
         <h2 id="summary-heading">Patient summary</h2>
         <p class="notice"><strong>Document status:</strong> This app creates an IPS-inspired FHIR document. It has not been validated against the HL7 IPS profiles, so it is not represented as a conformant IPS.</p>
         <p id="summary-data-status" class="status" role="status" hidden></p>
-        <div class="list-section" id="problems-section"><h3>Health conditions</h3><ul id="problems" class="record-list"></ul></div>
+        <div class="list-section" id="problems-section"><h3>Problems</h3><ul id="problems"></ul></div>
         <div class="list-section" id="allergies-section"><h3>Allergies and intolerances</h3><ul id="allergies"></ul></div>
-        <div class="list-section" id="medications-section"><h3>Medication summary</h3><p class="muted">Medication requests are orders recorded in the health record; they do not confirm that a medication is currently being taken.</p><ul id="medications"></ul></div>
+        <div class="list-section" id="medications-section"><h3>Medications</h3><ul id="medications"></ul></div>
         <div class="list-section" id="immunizations-section"><h3>Immunizations</h3><ul id="immunizations"></ul></div>
         <div class="list-section" id="results-section"><h3>Other observations</h3><ul id="results"></ul></div>
       </section>
 
-      <section aria-labelledby="my-summary-heading">
-        <h2 id="my-summary-heading">My Health Summary</h2>
-        <p>An International Patient Summary is intended to help share key health information when receiving care in another place. This summary is assembled only from information returned by your connected health record; it may not include your complete medical history and does not replace your full record.</p>
-        <p class="notice"><strong>Document status:</strong> This is an IPS-inspired FHIR document. It has not been validated against the HL7 IPS profiles and is not represented as IPS-conformant.</p>
-        <p><button id="generate-summary" type="button">Generate my summary</button></p>
-        <p id="document-status" class="status" role="status" aria-live="polite">Generate a summary to review the information available for sharing.</p>
-        <details id="document-review" hidden>
-          <summary>Review the generated FHIR document</summary>
-          <pre id="document-preview" class="summary-preview"></pre>
-        </details>
-      </section>
-
       <section aria-labelledby="share-heading">
-        <h2 id="share-heading">Share My Health Information</h2>
+        <h2 id="share-heading">Share this patient summary</h2>
         <p id="share-patient" class="muted"></p>
-        <p id="share-content" class="muted">Generate and review your summary before creating a link. The link will contain the generated patient summary.</p>
         <p class="notice">The link opens access to this generated health document. The current demonstration workflow encrypts the document, but the shareable link also carries its decryption key. Anyone who gets the link may be able to view the document. This app does not set a passcode or expiration, and the demo service's defaults have not been verified. Do not use this demonstration to share real patient information.</p>
         <fieldset>
           <legend>Confirm before creating a link</legend>
           <label class="check-row"><input id="share-consent" type="checkbox"><span>I understand this link provides access to the patient summary shown above, and I want to create a shareable link for this patient.</span></label>
         </fieldset>
-        <p><button id="share" type="button" disabled>Create SMART Health Link</button></p>
+        <p><button id="share" type="button" disabled>Create shareable health link</button></p>
         <p id="share-status" class="status" role="status" aria-live="polite"></p>
         <label for="share-link">Shareable link (contains access to the encrypted document)</label>
         <textarea id="share-link" hidden readonly></textarea>
-        <p><button id="copy-link" type="button" hidden>Copy link</button></p>
         <div id="qr" hidden role="img" aria-label="QR code for the SMART Health Link"></div>
       </section>
       <p><a href="./" id="sign-out">Sign out</a></p>
@@ -186,63 +163,24 @@
     });
 
     document.getElementById("share-consent").addEventListener("change", function (event) {
-      document.getElementById("share").disabled = !event.currentTarget.checked || !summary || !summary.documentBundle;
+      document.getElementById("share").disabled = !event.currentTarget.checked || !summary;
     });
 
     document.getElementById("share").addEventListener("click", function () {
-      if (!summary || !summary.documentBundle || !document.getElementById("share-consent").checked) return;
-      document.getElementById("share-link").hidden = true;
-      document.getElementById("share-link").value = "";
-      document.getElementById("copy-link").hidden = true;
-      document.getElementById("qr").hidden = true;
-      document.getElementById("share-status").textContent = "";
+      if (!summary || !document.getElementById("share-consent").checked) return;
       document.getElementById("share").disabled = true;
       createHealthLink(summary).catch(function (error) {
-        document.getElementById("share-status").textContent = healthLinkErrorMessage(error);
+        document.getElementById("share-status").textContent = errorMessage(error, "Could not create the link. Please try again.");
       }).finally(function () {
-        document.getElementById("share").disabled = !document.getElementById("share-consent").checked || !summary.documentBundle;
+        document.getElementById("share").disabled = !document.getElementById("share-consent").checked;
       });
     });
 
-    // This calls ipsBundle() with the resources already retrieved for the authorized patient and lets the patient review the document before sharing.
-    document.getElementById("generate-summary").addEventListener("click", function () {
-      if (!summary) return;
-      try {
-        summary.documentBundle = ipsBundle(summary);
-        document.getElementById("document-preview").textContent = JSON.stringify(summary.documentBundle, null, 2);
-        document.getElementById("document-review").hidden = false;
-        document.getElementById("document-status").textContent = "Your IPS-inspired summary is ready to review. Empty sections are omitted; data that could not be retrieved is identified above.";
-        document.getElementById("share-content").textContent = "The link will contain the Patient and available Conditions, Encounters, Allergies and Intolerances, Medication Requests, Immunizations, and Observations included in the reviewed document.";
-        document.getElementById("share").disabled = !document.getElementById("share-consent").checked;
-      } catch (error) {
-        document.getElementById("document-status").textContent = errorMessage(error, "The summary could not be generated. Please try again.");
-        document.getElementById("document-review").hidden = true;
-        document.getElementById("share").disabled = true;
-      }
-    });
-
-    // This copies the successfully uploaded SMART Health Link to the clipboard and reports when clipboard access is unavailable.
-    document.getElementById("copy-link").addEventListener("click", function () {
-      var box = document.getElementById("share-link");
-      if (!box.value) return;
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(box.value).then(function () {
-          document.getElementById("share-status").textContent = "The SMART Health Link was copied.";
-        }).catch(function () {
-          box.focus(); box.select();
-          document.getElementById("share-status").textContent = "Automatic copying was unavailable. The link is selected so you can copy it.";
-        });
-      } else {
-        box.focus(); box.select();
-        document.getElementById("share-status").textContent = "The link is selected so you can copy it.";
-      }
-    });
-
-    // This reads the authenticated client's Patient ID, calls Patient.read(), and searches the app's approved resource types for that patient.
+    // This reads the authenticated client's Patient ID, calls Patient.read(), and requests only the resource types already used for the summary.
     function loadSummary(client) {
       var patientId = client.patient && client.patient.id;
       if (!patientId) return Promise.reject(new Error("The SMART launch did not provide a patient context."));
-      var types = ["Condition", "Encounter", "AllergyIntolerance", "MedicationRequest", "Immunization", "Observation"];
+      var types = ["Condition", "AllergyIntolerance", "MedicationRequest", "Immunization", "Observation"];
       return client.patient.read().then(function (patient) {
         if (!patient || patient.id !== patientId) throw new Error("The patient record did not match the authorized SMART patient.");
         return Promise.all(types.map(function (type) { return search(client, type, patientId); })).then(function (results) {
@@ -252,7 +190,6 @@
             patientId: patientId,
             patient: patient,
             problems: byType.Condition,
-            encounters: byType.Encounter,
             allergies: byType.AllergyIntolerance,
             medications: byType.MedicationRequest,
             immunizations: byType.Immunization,
@@ -338,130 +275,20 @@
       document.getElementById("identity-gender").textContent = data.patient.gender || "Not recorded";
       document.getElementById("identity-age").textContent = formatAge(data.patient.birthDate);
       document.getElementById("share-patient").textContent = "Prepared for " + patientName + " · Date of birth: " + (data.patient.birthDate || "not recorded") + " · FHIR Patient ID: " + data.patientId + ".";
-      fillList("problems", {
-        items: data.problems.items.filter(function (condition) { return !isPregnancyCondition(condition); }),
-        error: data.problems.error,
-        incomplete: data.problems.incomplete
-      }, conditionLine, "Condition");
-      renderEncounters(data.encounters);
-      fillList("allergies", data.allergies, allergyLine, "AllergyIntolerance");
-      fillList("medications", data.medications, medicationLine, "MedicationRequest");
+      fillList("problems", data.problems, function (item) { return codeText(item.code); }, "Condition");
+      fillList("allergies", data.allergies, function (item) { return codeText(item.code); }, "AllergyIntolerance");
+      fillList("medications", data.medications, medicationName, "MedicationRequest");
       fillList("immunizations", data.immunizations, function (item) { return codeText(item.vaccineCode); }, "Immunization");
       renderMaternalObservations(data.results);
-      renderPregnancy(data);
+      renderPregnancy(data.results);
       fillList("results", otherObservations(data.results.items), resultLine, "Observation");
       showSearchStatus(data);
-      document.getElementById("share").disabled = true;
-    }
-
-    // This renders the retrieved Encounter resources oldest to newest and marks status from Encounter.status without inferring pregnancy or delivery.
-    function renderEncounters(resultSet) {
-      var list = document.getElementById("encounters");
-      list.textContent = "";
-      if (resultSet.error) {
-        appendListMessage(list, "Could not retrieve encounter information from the connected record.");
-        return;
-      }
-      if (!resultSet.items.length) {
-        appendListMessage(list, "No encounter information was returned. This does not confirm that no visits occurred.");
-        return;
-      }
-      resultSet.items.slice().sort(function (a, b) { return encounterTime(a) - encounterTime(b); }).forEach(function (encounter) {
-        var item = document.createElement("li");
-        item.textContent = encounterLine(encounter);
-        list.appendChild(item);
-      });
-    }
-
-    // This reads Encounter.type, serviceType, class, period, status, serviceProvider and location display fields for the care timeline.
-    function encounterLine(encounter) {
-      var type = firstConceptText(encounter.type) || codeText(encounter.serviceType) || (encounter.class && encounter.class.display) || "Encounter type not recorded";
-      var status = encounter.status || "status not recorded";
-      var statusGroup = ["planned", "arrived", "triaged", "in-progress", "onleave"].indexOf(status) >= 0 ? "current or planned" : (["finished", "discharged"].indexOf(status) >= 0 ? "historical" : "status category not determined");
-      var provider = encounter.serviceProvider && encounter.serviceProvider.display;
-      var locations = Array.isArray(encounter.location) ? encounter.location.map(function (item) { return item && item.location && item.location.display; }).filter(Boolean) : [];
-      var places = [provider].concat(locations).filter(Boolean).filter(function (value, index, all) { return all.indexOf(value) === index; });
-      return type + " · " + encounterDateText(encounter) + " · Status: " + status + " (" + statusGroup + ")" + (places.length ? " · " + places.join(", ") : "");
-    }
-
-    // This reads Encounter.period.start and period.end to order the timeline and formats the interval when present.
-    function encounterDateText(encounter) {
-      var period = encounter && encounter.period;
-      var start = formatClinicalDate(period && period.start);
-      var end = formatClinicalDate(period && period.end);
-      if (start && end) return start === end ? start : start + " – " + end;
-      return start || end || "Date not recorded";
-    }
-
-    // This reads Encounter.period dates to sort visits, putting entries without a usable date at the end.
-    function encounterTime(encounter) {
-      var date = encounter && encounter.period && (encounter.period.start || encounter.period.end);
-      var time = date ? Date.parse(date) : NaN;
-      return Number.isNaN(time) ? Number.MAX_SAFE_INTEGER : time;
-    }
-
-    // This safely formats a FHIR date or dateTime without exposing invalid date strings as a broken value.
-    function formatClinicalDate(value) {
-      if (!value) return "";
-      var date = new Date(value);
-      return Number.isNaN(date.getTime()) ? "" : date.toLocaleDateString();
-    }
-
-    // This reads Condition.code, clinicalStatus, onset and recordedDate for a factual condition list.
-    function conditionLine(condition) {
-      var details = [codeText(condition.code) || "Condition description not recorded"];
-      var status = codeText(condition.clinicalStatus);
-      if (status) details.push("Clinical status: " + status);
-      var onset = condition.onsetDateTime || (condition.onsetPeriod && condition.onsetPeriod.start);
-      if (onset) details.push("Onset: " + (formatClinicalDate(onset) || "not recorded"));
-      if (condition.recordedDate) details.push("Recorded: " + (formatClinicalDate(condition.recordedDate) || "not recorded"));
-      return details.join(" · ");
-    }
-
-    // This reads AllergyIntolerance.code, clinicalStatus, reaction.manifestation and reaction.severity without treating absent entries as no allergies.
-    function allergyLine(allergy) {
-      var details = [codeText(allergy.code) || "Substance not recorded"];
-      var status = codeText(allergy.clinicalStatus);
-      if (status) details.push("Clinical status: " + status);
-      var reactions = Array.isArray(allergy.reaction) ? allergy.reaction : [];
-      reactions.forEach(function (reaction) {
-        var manifestations = Array.isArray(reaction.manifestation) ? reaction.manifestation.map(codeText).filter(Boolean) : [];
-        if (manifestations.length) details.push("Reaction: " + manifestations.join(", "));
-        if (reaction.severity) details.push("Severity: " + reaction.severity);
-      });
-      return details.join(" · ");
-    }
-
-    // This reads MedicationRequest medication, status, dosageInstruction, route and authoredOn; it labels these as orders, not proof of current use.
-    function medicationLine(request) {
-      var details = [medicationName(request), "Order status: " + (request.status || "not recorded")];
-      var dosage = Array.isArray(request.dosageInstruction) ? request.dosageInstruction : [];
-      dosage.forEach(function (instruction) {
-        if (instruction.text) details.push("Instructions: " + instruction.text);
-        var route = codeText(instruction.route);
-        if (route) details.push("Route: " + route);
-        var doses = Array.isArray(instruction.doseAndRate) ? instruction.doseAndRate : [];
-        doses.forEach(function (dose) { if (dose.doseQuantity) details.push("Dose: " + quantityText(dose.doseQuantity)); });
-      });
-      if (request.authoredOn) details.push("Order date: " + (formatClinicalDate(request.authoredOn) || "not recorded"));
-      return details.join(" · ");
-    }
-
-    // This reads Encounter.type arrays and returns the first available recorded display or text.
-    function firstConceptText(concepts) {
-      if (!Array.isArray(concepts)) return codeText(concepts);
-      for (var i = 0; i < concepts.length; i += 1) {
-        var text = codeText(concepts[i]);
-        if (text) return text;
-      }
-      return "";
+      document.getElementById("share").disabled = !document.getElementById("share-consent").checked;
     }
 
     // This renders the latest coded Observation for each maternal vital sign and combines blood-pressure panel components with separate-observation fallbacks.
     function renderMaternalObservations(resultSet) {
       var status = document.getElementById("observation-status");
-      var empty = document.getElementById("observation-empty");
-      empty.hidden = true;
       if (resultSet.error) {
         status.hidden = false;
         status.textContent = "Maternal measurements could not be retrieved from the connected record.";
@@ -474,10 +301,6 @@
         status.textContent = "Some observation pages could not be retrieved. Displayed measurements may be incomplete.";
       }
       var observations = resultSet.items;
-      var hasRequestedVital = observations.some(function (observation) {
-        return vitalCodes.some(function (code) { return hasLoinc(observation.code, code); });
-      });
-      empty.hidden = hasRequestedVital;
       var panel = latestForCode(observations, "85354-9");
       var panelComponents = panel ? bloodPressureComponents(panel) : { systolic: null, diastolic: null };
       var separateSystolic = latestForCode(observations, "8480-6");
@@ -516,11 +339,9 @@
       if (!systolic && !diastolic) return "Not recorded";
       if (!systolic) return "Systolic: Not recorded · Diastolic: " + quantityText(diastolic);
       if (!diastolic) return "Systolic: " + quantityText(systolic) + " · Diastolic: Not recorded";
-      var systolicQuantity = systolic.valueQuantity || systolic;
-      var diastolicQuantity = diastolic.valueQuantity || diastolic;
-      var sysUnit = systolicQuantity.unit || systolicQuantity.code || "";
-      var diaUnit = diastolicQuantity.unit || diastolicQuantity.code || "";
-      if (sysUnit && sysUnit === diaUnit) return String(systolicQuantity.value) + "/" + String(diastolicQuantity.value) + " " + sysUnit;
+      var sysUnit = systolic.unit || "";
+      var diaUnit = diastolic.unit || "";
+      if (sysUnit && sysUnit === diaUnit) return String(systolic.value) + "/" + String(diastolic.value) + " " + sysUnit;
       return quantityText(systolic) + " / " + quantityText(diastolic);
     }
 
@@ -547,81 +368,20 @@
       document.getElementById(id).textContent = text;
     }
 
-    // This reads pregnancy-related Condition.code, Encounter type/reason, and Observation codes/descriptions; missing or failed searches are explained without inferring pregnancy status.
-    function renderPregnancy(data) {
+    // This reads Observation.code.coding, effectiveDateTime, effectivePeriod.start, issued and value fields to select pregnancy-related records actually present.
+    function renderPregnancy(resultSet) {
       var section = document.getElementById("pregnancy-section");
       var list = document.getElementById("pregnancy-list");
       list.textContent = "";
-      var related = [];
-      data.problems.items.filter(isPregnancyCondition).forEach(function (item) { related.push({ text: "Documented condition: " + conditionLine(item) }); });
-      data.encounters.items.filter(function (item) { return isPregnancyEncounter(item, data.problems.items); }).forEach(function (item) { related.push({ text: "Documented encounter: " + encounterLine(item) }); });
-      data.results.items.filter(isPregnancyObservation).forEach(function (item) { related.push({ text: "Recorded observation: " + resultLine(item), time: observationTime(item) }); });
-      var sourceErrors = [data.problems, data.encounters, data.results].some(function (result) { return result.error || result.incomplete; });
-      var status = document.createElement("li");
-      if (!related.length) {
-        status.textContent = sourceErrors
-          ? "Some connected-record searches could not be completed. Pregnancy history is unavailable from the returned information."
-          : "The connected record did not return documented pregnancy information. This does not establish that no pregnancy history exists.";
-        list.appendChild(status);
-        section.hidden = false;
-        return;
-      }
-      related.sort(function (a, b) { return (a.time || 0) - (b.time || 0); });
+      if (resultSet.error) return;
+      var related = resultSet.items.filter(isPregnancyObservation);
+      if (!related.length) return;
       section.hidden = false;
-      if (sourceErrors) {
-        status.textContent = "Some condition, encounter, or observation searches could not be completed; the displayed information may be incomplete.";
-        list.appendChild(status);
-      }
-      related.forEach(function (record) {
+      related.sort(function (a, b) { return observationTime(b) - observationTime(a); }).forEach(function (observation) {
         var item = document.createElement("li");
-        item.textContent = record.text;
+        item.textContent = resultLine(observation);
         list.appendChild(item);
       });
-    }
-
-    // This identifies a pregnancy-related Condition only from its documented coding or description, without using demographics to infer status.
-    function isPregnancyCondition(condition) {
-      return isPregnancyConcept(condition && condition.code);
-    }
-
-    // This identifies a pregnancy-related Encounter only from its recorded type, service, class, reason, diagnosis, or linked pregnancy Condition.
-    function isPregnancyEncounter(encounter, conditions) {
-      var concepts = [];
-      [encounter.type, encounter.serviceType, encounter.reasonCode].forEach(function (list) {
-        if (Array.isArray(list)) concepts = concepts.concat(list);
-        else if (list) concepts.push(list);
-      });
-      if (encounter.class) concepts.push({ text: encounter.class.display });
-      var described = concepts.some(isPregnancyConcept);
-      var diagnoses = Array.isArray(encounter.diagnosis) ? encounter.diagnosis : [];
-      var references = [];
-      var diagnosisText = diagnoses.some(function (diagnosis) {
-        var condition = diagnosis && diagnosis.condition;
-        if (condition && condition.reference) references.push(condition.reference);
-        return Boolean(condition && isPregnancyText(condition.display || ""));
-      });
-      var reasonReferences = Array.isArray(encounter.reasonReference) ? encounter.reasonReference : [];
-      reasonReferences.forEach(function (reference) { if (reference && reference.reference) references.push(reference.reference); });
-      var linkedCondition = (conditions || []).some(function (condition) {
-        return condition.id && references.some(function (reference) {
-          var escapedId = condition.id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-          return new RegExp("(?:^|/)Condition/" + escapedId + "(?:/_history/[^/]+)?$").test(reference);
-        }) && isPregnancyCondition(condition);
-      });
-      return described || diagnosisText || linkedCondition;
-    }
-
-    // This reads only a CodeableConcept's text/display to find explicitly documented pregnancy-related language.
-    function isPregnancyConcept(codeable) {
-      var words = [codeable && codeable.text];
-      var codings = codeable && Array.isArray(codeable.coding) ? codeable.coding : [];
-      codings.forEach(function (coding) { if (coding) words.push(coding.display); });
-      return words.some(isPregnancyText);
-    }
-
-    // This matches a narrow set of recorded pregnancy, gestational, delivery, or postpartum descriptors.
-    function isPregnancyText(value) {
-      return Boolean(value && /pregnan|prenatal|antenatal|gestational age|estimated (?:date of )?delivery|delivery date|due date|births total|postpartum|puerper/.test(String(value).toLowerCase()));
     }
 
     // This reads LOINC codes and recorded clinical descriptions to identify a limited set of pregnancy-related Observations.
@@ -648,8 +408,7 @@
       var status = document.getElementById("share-status");
       status.textContent = "Encrypting the patient summary…";
       var jose = await import("https://cdn.jsdelivr.net/npm/jose@4.15.5/+esm");
-      var bundle = data.documentBundle;
-      if (!bundle || bundle.resourceType !== "Bundle" || bundle.type !== "document") throw new Error("Generate and review the patient summary before creating a Health Link.");
+      var bundle = ipsBundle(data);
       var keyBytes = crypto.getRandomValues(new Uint8Array(32));
       var key = base64url(keyBytes);
       var token = await new jose.CompactEncrypt(new TextEncoder().encode(JSON.stringify(bundle)))
@@ -668,16 +427,15 @@
       });
       if (!uploaded.ok) throw new Error("The encrypted summary could not be uploaded (" + uploaded.status + ").");
 
-      var payload = { v: 1, url: "https://api.vaxx.link/api/shl/" + shl.id, key: key, label: "Patient health summary" };
+      var payload = { url: "https://api.vaxx.link/api/shl/" + shl.id, key: key, label: "Patient health summary" };
       var shlink = "shlink:/" + base64url(JSON.stringify(payload));
       var viewer = "https://viewer.tcpdev.org/shlink.html#" + shlink;
       var box = document.getElementById("share-link");
       box.hidden = false;
       box.value = viewer;
-      document.getElementById("copy-link").hidden = false;
       try {
         await drawQr(viewer);
-        status.textContent = "The encrypted summary for " + formatName(data.patient) + " is ready. Anyone with the complete link may be able to view it.";
+        status.textContent = "The encrypted summary for " + formatName(data.patient) + " is ready. Anyone with this link may be able to view it.";
       } catch (error) {
         status.textContent = "The encrypted summary link is ready to copy, but the QR code could not be displayed.";
       }
@@ -690,7 +448,7 @@
       holder.textContent = "";
       return new Promise(function (resolve, reject) {
         try {
-          new QRCode(holder, { text: text, width: 240, height: 240, correctLevel: QRCode.CorrectLevel.M });
+          new QRCode(holder, { text: text, width: 240, height: 240, correctLevel: QRCode.CorrectLevel.L });
           resolve();
         } catch (error) { reject(error); }
       });
@@ -701,12 +459,12 @@
       if (!data || !data.patient || data.patient.id !== data.patientId) throw new Error("Cannot build a summary for a different or unknown patient.");
       var patientEntry = makeDocumentEntry(data.patient, data.patientId, "Patient");
       var sourceGroups = [
-        { title: "Problems and conditions", code: "11450-4", type: "Condition", set: data.problems.items.filter(function (item) { return !isPregnancyCondition(item); }) },
-        { title: "Encounter history", code: "46240-8", type: "Encounter", set: data.encounters.items.filter(function (item) { return !isPregnancyEncounter(item, data.problems.items); }) },
+        { title: "Problems", code: "11450-4", type: "Condition", set: data.problems.items },
         { title: "Allergies and intolerances", code: "48765-2", type: "AllergyIntolerance", set: data.allergies.items },
         { title: "Medication summary", code: "10160-0", type: "MedicationRequest", set: data.medications.items },
         { title: "Immunizations", code: "11369-6", type: "Immunization", set: data.immunizations.items },
         { title: "Vital signs", code: "8716-3", type: "Observation", set: data.results.items.filter(function (item) { return vitalCodes.some(function (code) { return hasLoinc(item.code, code); }); }) },
+        { title: "Pregnancy information", code: "10162-6", type: "Observation", set: data.results.items.filter(isPregnancyObservation) },
         { title: "Other observation results", code: "30954-2", type: "Observation", set: otherObservations(data.results.items) }
       ];
       var allEntries = [patientEntry];
@@ -726,27 +484,6 @@
         if (!entries.length) return;
         sections.push(makeSection(group.title, group.code, entries));
       });
-
-      var pregnancyRecords = [];
-      data.problems.items.filter(isPregnancyCondition).forEach(function (resource) { pregnancyRecords.push({ type: "Condition", resource: resource }); });
-      data.encounters.items.filter(function (item) { return isPregnancyEncounter(item, data.problems.items); }).forEach(function (resource) { pregnancyRecords.push({ type: "Encounter", resource: resource }); });
-      data.results.items.filter(isPregnancyObservation).forEach(function (resource) { pregnancyRecords.push({ type: "Observation", resource: resource }); });
-      var pregnancyEntries = [];
-      pregnancyRecords.forEach(function (record) {
-        if (!belongsToPatient(record.resource, record.type, data.patientId)) return;
-        var key = record.type + "/" + (record.resource.id || JSON.stringify(record.resource));
-        if (!entriesBySource[key]) {
-          entriesBySource[key] = makeDocumentEntry(record.resource, data.patientId, record.type, patientEntry.fullUrl);
-          allEntries.push(entriesBySource[key]);
-        }
-        if (pregnancyEntries.indexOf(entriesBySource[key]) === -1) pregnancyEntries.push(entriesBySource[key]);
-      });
-      if (pregnancyEntries.length) sections.push(makeSection("Pregnancy history", "10162-6", pregnancyEntries));
-
-      // This rewrites references among included FHIR resources to the matching document fullUrls and leaves unavailable external references untouched.
-      var referenceMap = {};
-      allEntries.forEach(function (entry) { referenceMap[entry.sourceReference] = entry.fullUrl; });
-      allEntries.forEach(function (entry) { rewriteIncludedReferences(entry.resource, referenceMap); });
 
       var now = new Date().toISOString();
       var composition = {
@@ -769,23 +506,6 @@
         timestamp: now,
         entry: [compositionEntry].concat(allEntries)
       };
-    }
-
-    // This walks resource fields for FHIR Reference.reference values and remaps only references whose target is included in this document Bundle.
-    function rewriteIncludedReferences(value, referenceMap) {
-      if (!value || typeof value !== "object") return;
-      if (Array.isArray(value)) {
-        value.forEach(function (item) { rewriteIncludedReferences(item, referenceMap); });
-        return;
-      }
-      if (typeof value.reference === "string") {
-        var match = value.reference.match(/(?:^|\/)([A-Z][A-Za-z]+)\/([^/]+)(?:\/_history\/[^/]+)?$/);
-        if (match) {
-          var key = match[1] + "/" + match[2];
-          if (referenceMap[key]) value.reference = referenceMap[key];
-        }
-      }
-      Object.keys(value).forEach(function (key) { rewriteIncludedReferences(value[key], referenceMap); });
     }
 
     // This clones a FHIR resource, assigns a unique document fullUrl, and rewrites its patient reference to the Patient entry in this document.
@@ -923,8 +643,8 @@
 
     // This explains failed or truncated searches while keeping the patient and available summary visible.
     function showSearchStatus(data) {
-      var failed = [data.problems, data.encounters, data.allergies, data.medications, data.immunizations, data.results].some(function (result) { return result.error; });
-      var incomplete = [data.problems, data.encounters, data.allergies, data.medications, data.immunizations, data.results].some(function (result) { return result.incomplete; });
+      var failed = [data.problems, data.allergies, data.medications, data.immunizations, data.results].some(function (result) { return result.error; });
+      var incomplete = [data.problems, data.allergies, data.medications, data.immunizations, data.results].some(function (result) { return result.incomplete; });
       var node = document.getElementById("summary-data-status");
       if (failed || incomplete) {
         node.hidden = false;
@@ -971,16 +691,6 @@
       return error && error.message ? error.message : fallback;
     }
 
-    // This translates a failed Health Link service request into a clear status and never suggests a link was created when the upload failed.
-    function healthLinkErrorMessage(error) {
-      var message = error && error.message ? error.message : "";
-      if (message && message.indexOf("The demonstration service") === 0) return message;
-      if (message && message.indexOf("The encrypted summary") === 0) return message;
-      if (message && message.indexOf("The summary patient") === 0) return message;
-      if (message && message.indexOf("Generate and review") === 0) return message;
-      return "The demonstration sharing service could not complete the request. No shareable link was created.";
-    }
-
     // This creates a LOINC CodeableConcept for the generated patient-summary Composition and sections.
     function loinc(code, display) {
       return { coding: [{ system: loincSystem, code: code, display: display }] };
@@ -998,3 +708,8 @@
 </html>
 
 
+
+
+
+
+⋮⋮⋮⋮⋮⋮⋮⋮
